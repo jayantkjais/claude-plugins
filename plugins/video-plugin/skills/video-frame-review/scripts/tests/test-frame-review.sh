@@ -8,7 +8,7 @@ SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/frame-review.sh"
 for tool in ffmpeg ffprobe magick; do
     command -v "$tool" >/dev/null 2>&1 || { echo "SKIP: $tool not found"; exit 0; }
 done
-font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' -print -quit 2>/dev/null || true)
+font=$(find /usr/share/fonts /System/Library/Fonts /Library/Fonts -name '*.ttf' ! -iname '*emoji*' -print -quit 2>/dev/null || true)
 [[ -n $font ]] || { echo "SKIP: no .ttf font found"; exit 0; }
 
 work=$(mktemp -d)
