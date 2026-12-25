@@ -38,6 +38,7 @@ from pathlib import Path
 RATE = 48000
 END_FADE = 0.5  # the last part fades to black and silence over this many seconds
 READ_CPS = 15  # reading speed for captions and cards, characters per second
+SHARE_MARK = "smaller copy made by trailer.py check"  # the comment tag of a share copy
 PICTURE_TOLERANCE = 0.5  # how far the sound may run past the last frame, seconds
 LUFS_TOLERANCE = 1.0
 PEAK_TOLERANCE = 0.5  # AAC encoding raises the peak loudnorm limited
@@ -445,9 +446,12 @@ def assemble(args):
         path = find_recording(args.dir, name)
         if args.out.exists() and args.out.samefile(path):
             raise Fail(f"--out would replace the recording {path}")
+        log = args.dir / f"{name}.jsonl"
+        if args.out.exists() and log.exists() and args.out.samefile(log):
+            raise Fail(f"--out would replace the event log {log}")
         media[name] = {"path": path, **probe(path)}
         if any(p.get("recording") == name and "event" in p for p in parts):
-            logs[name] = read_events(args.dir / f"{name}.jsonl")
+            logs[name] = read_events(log)
 
     spans, frames = [], []
     for part in parts:
@@ -538,6 +542,25 @@ def assemble(args):
 # ---------------------------------------------------------------- check
 
 
+def need_own_copy(path):
+    """Stop unless the file at the share copy's path is one that check wrote, or there is none."""
+    if not path.exists():
+        return
+    r = run(
+        [
+            "ffprobe",
+            *"-v error -show_entries format_tags=comment -of json".split(),
+            path,
+        ],
+        text=True,
+    )
+    tags = json.loads(r.stdout).get("format", {}).get("tags", {})
+    if tags.get("comment") != SHARE_MARK:
+        raise Fail(
+            f"the smaller copy would replace {path}, which check did not make; move or delete it"
+        )
+
+
 def share_copy(video, dst, limit_mb):
     """A copy at up to 720 lines, at the best quality step that fits; None when none does."""
     short = "trunc(min(720\\,{0})/2)*2"
@@ -556,7 +579,8 @@ def share_copy(video, dst, limit_mb):
                     scale,
                 ),
                 *f"-c:v libx264 -preset medium -crf {crf} -pix_fmt yuv420p".split(),
-                *("-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", partial),
+                *("-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"),
+                *("-metadata", f"comment={SHARE_MARK}", partial),
             )
             if partial.stat().st_size <= limit_mb * 1e6:
                 need_picture(partial, picture_end(video), PICTURE_TOLERANCE)
@@ -625,6 +649,7 @@ def check(args):
     elif issues:
         print("SHARE_COPY=skipped")
     else:
+        need_own_copy(share)
         share.unlink(missing_ok=True)  # a copy of an earlier cut
         if size <= limit:
             print("SHARE_COPY=not_needed")

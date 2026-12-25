@@ -3,7 +3,7 @@ name: video-demo-trailer
 description: Captioned demo video or trailer cut from scripted app recordings — event-anchored shots, title cards, crossfades, output check. Use when making a trailer or showcase video of an app or game.
 allowed-tools: Bash(python3 -I ${CLAUDE_SKILL_DIR}/scripts/trailer.py *), Bash(ffmpeg *), Read, Write, Edit
 created: 2026-12-23
-modified: 2026-12-23
+modified: 2026-12-25
 reviewed: 2026-12-23
 ---
 
@@ -102,8 +102,11 @@ python3 -I "${CLAUDE_SKILL_DIR}/scripts/trailer.py" check trailer.mp4 --storyboa
 | `share_size` | No 720-line copy fits `share_max_mb` |
 
 A trailer over `share_max_mb` that passes the rest gets a smaller copy,
-`trailer-share.mp4`, which replaces the one from an earlier cut. Without a
-storyboard, pass `--seconds 30-45`, `--lufs`, `--true-peak` and
+`trailer-share.mp4`, which replaces the one from an earlier cut. A file of that
+name that `check` did not make, such as a recording, is an error and is kept.
+Earlier versions of the script did not mark their copies, so `check` refuses
+one of those too: delete that `-share.mp4` by hand once.
+Without a storyboard, pass `--seconds 30-45`, `--lufs`, `--true-peak` and
 `--share-max-mb`.
 
 Both commands print `STATUS=OK|WARN|ERROR` and a `REASON`, and exit 1 on
